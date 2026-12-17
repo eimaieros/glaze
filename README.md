@@ -28,7 +28,7 @@ write. It's that every implementation I could find starts by removing your
 content.
 
 The usual shape is: hide the image, mount a canvas, upload a texture, draw.
-Between step one and step four there is a gap — the decode — during which the
+Between step one and step four the image decodes, and for that long the
 visitor sees a hole. On a fast laptop with a warm cache that gap is invisible.
 On a mid-range Android phone on a cold cache it is hundreds of milliseconds of
 missing content, and if the decode fails it is permanent.
@@ -36,14 +36,14 @@ missing content, and if the decode fails it is permanent.
 Then there is WebGPU itself. It is new: Safari only enabled it by default in
 Safari 26.0, in September 2025, and on iOS that means iOS 26 or nothing.
 Firefox shipped it on Windows in 141 and on Apple Silicon in 145. Anyone who
-has not updated their OS in the last year has no WebGPU at all — and a library
+has not updated their OS in the last year has no WebGPU at all, and a library
 that assumes it gives those visitors a blank page instead of a slow one.
 
 glaze inverts both. The texture is uploaded **first**, and the element is
-hidden only once there is something to replace it with. Every failure path —
-no WebGPU, no adapter, a device lost mid-session, an image that will not
-decode, `prefers-reduced-motion` — ends in the same place: the original DOM,
-untouched and visible.
+hidden only once there is something to replace it with. No WebGPU, no
+adapter, a device lost mid-session, an image that will not decode,
+`prefers-reduced-motion`: every failure path ends in the same place, the
+original DOM, untouched and visible.
 
 ---
 

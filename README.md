@@ -32,7 +32,7 @@ One GPU device draws every canvas. A WebGL page has to put everything on one big
 ## Install
 
 ```bash
-npm install github:eimaieros/glaze#v0.2.0
+npm install github:eimaieros/glaze
 ```
 
 Or copy `src/`: it is plain ES modules. (`glaze` on npm is someone else's package.)

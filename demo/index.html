@@ -1,362 +1,199 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>glaze — GPU effects over the DOM you already have</title>
+<title>glaze: GPU effects on the page you already have</title>
+<meta name="description" content="WebGPU effects on ordinary images and text. The canvas is only there while something moves.">
 <style>
-  :root{
-    --bg:#070709; --fg:#eeeef0; --dim:#8a8a95; --acc:#ff3d1f;
-    --line:rgba(255,255,255,.09);
-    --mono:ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,monospace;
+  :root {
+    color-scheme: dark;
+    --bg: #0b0b0c; --panel: #151517; --line: #2a2a2d;
+    --fg: #edebe6; --dim: #a5a29b; --accent: #ff5b2e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  *{margin:0;padding:0;box-sizing:border-box}
-  /* No `scroll-behavior: smooth`. It was here, and it was quietly halving the
-     demo: a wheel notch animated over ~300ms moves ~16px in its busiest frame
-     instead of 100, so the two velocity-driven effects got a quarter of the
-     input while the progress-driven one was unaffected. The library now
-     normalises for that, but the demo should show native scrolling. */
-  html{scroll-behavior:auto}
-  body{
-    background:var(--bg);color:var(--fg);
-    font:400 16px/1.65 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
-    -webkit-font-smoothing:antialiased;
-  }
-  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
-
-  header{min-height:88vh;display:flex;flex-direction:column;justify-content:center;gap:26px}
-  h1{font-size:clamp(3rem,11vw,8rem);line-height:.86;letter-spacing:-.045em;font-weight:800}
-  h1 em{font-style:normal;color:var(--acc)}
-  .lede{max-width:52ch;color:var(--dim);font-size:clamp(1rem,1.5vw,1.2rem)}
-  .lede b{color:var(--fg);font-weight:500}
-
-  code,.k{font-family:var(--mono);font-size:.86em}
-  pre{
-    background:#0d0d11;border:1px solid var(--line);border-radius:6px;
-    padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;
-    line-height:1.7;color:#c9c9d2;
-  }
-  pre .c{color:#5f5f6b}
-  pre .s{color:var(--acc)}
-
-  section{padding:16vh 0;border-top:1px solid var(--line)}
-  .tag{
-    font-family:var(--mono);font-size:.68rem;letter-spacing:.22em;text-transform:uppercase;
-    color:var(--acc);margin-bottom:14px;display:block;
-  }
-  h2{font-size:clamp(1.7rem,4vw,2.8rem);line-height:1.05;letter-spacing:-.03em;margin-bottom:16px;font-weight:700}
-  section p{max-width:56ch;color:var(--dim);margin-bottom:26px}
-
-  figure{margin:38px 0 0}
-  figure img{
-    width:100%;aspect-ratio:16/9;object-fit:cover;display:block;
-    border:1px solid var(--line);border-radius:4px;
-  }
-  figcaption{
-    font-family:var(--mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--dim);margin-top:12px;
-  }
-
-  .hud{
-    position:fixed;right:16px;bottom:16px;z-index:9;
-    font-family:var(--mono);font-size:.68rem;line-height:1.8;
-    background:rgba(10,10,14,.86);backdrop-filter:blur(8px);
-    border:1px solid var(--line);border-left:2px solid var(--acc);
-    border-radius:4px;padding:11px 14px;color:var(--dim);
-    min-width:190px;
-  }
-  .hud b{color:var(--fg);font-weight:500;float:right}
-  .hud .warn{color:var(--acc)}
-  .hud .build{
-    margin-top:8px;padding-top:7px;border-top:1px solid var(--line);
-    font-size:.6rem;letter-spacing:.04em;color:#5f5f6b;clear:both;
-  }
-
-  .segurar{
-    display:inline-flex;align-items:center;gap:.7em;margin-top:22px;cursor:pointer;
-    font-family:var(--mono);font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;
-    color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;
-    padding:.72em 1.3em;transition:background .3s,border-color .3s,color .3s;
-  }
-  .segurar:hover{border-color:var(--acc)}
-  .segurar[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#0b0b0e}
-  .segurar .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
-  .segurar[aria-pressed="true"] .dot{opacity:1}
-
-  footer{padding:14vh 0 20vh;border-top:1px solid var(--line);color:var(--dim)}
-  a{color:var(--acc)}
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 1.0625rem/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  main { max-width: 68rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 3rem); }
+  header { min-height: 92svh; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: clamp(5rem, 24vw, 17rem); line-height: 1; letter-spacing: -.06em; font-weight: 800; margin: 0 0 .22em -.04em; }
+  h2 { font-size: clamp(2.25rem, 7vw, 4.5rem); line-height: 1; letter-spacing: -.04em; font-weight: 750; margin: 0 0 1rem; }
+  p { max-width: 36rem; margin: 0 0 1.25rem; color: var(--dim); }
+  header p { font-size: clamp(1.15rem, 2.2vw, 1.4rem); line-height: 1.45; color: var(--fg); }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  code, pre { font-family: var(--mono); font-size: .9em; }
+  pre { margin: .5rem 0 0; padding: 1rem 1.25rem; background: var(--panel); border-radius: .5rem; overflow-x: auto; color: var(--fg); }
+  section { padding: clamp(5rem, 16vh, 9rem) 0; }
+  figure { position: relative; margin: 2rem 0 0; }
+  figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 1.25rem; background: var(--panel); }
+  figcaption { position: absolute; left: 1.25rem; bottom: 1.25rem; padding: .35rem .8rem; border-radius: 99px; background: rgb(11 11 12 / .82); font-size: .9rem; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem; }
+  .three img { aspect-ratio: 4 / 5; }
+  button { font: inherit; font-size: .95rem; color: var(--fg); background: none; border: 1px solid #5a5a5e; border-radius: 99px; padding: .5rem 1.1rem; cursor: pointer; }
+  button:hover { border-color: var(--fg); }
+  button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #0b0b0c; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #status { position: fixed; z-index: 2; right: 1rem; bottom: 1rem; margin: 0; padding: .4rem .9rem; border-radius: 99px; background: var(--panel); color: var(--dim); font-size: .85rem; }
+  #status b { color: var(--fg); font-weight: 600; }
+  footer { padding: 6rem 0 8rem; border-top: 1px solid var(--line); }
 </style>
 </head>
 <body>
-
-<div class="hud" id="hud">booting…</div>
-
-<div class="wrap">
-
+<p id="status" role="status">Starting</p>
+<main>
   <header>
-    <span class="tag">WebGPU · zero dependencies</span>
-    <h1>glaze<em>.</em></h1>
-    <p class="lede">
-      GPU effects over the DOM you already have. Point it at an image, get a
-      shader. <b>If anything fails — no WebGPU, a dead device, reduced motion —
-      the page keeps its images.</b> Safari only enabled WebGPU by default in
-      26.0; plenty of real visitors still have none of it, and none of them
-      should see a hole.
-    </p>
-<pre><span class="c">// that's the whole API</span>
-<span class="s">glaze</span>(<span class="s">'#hero img'</span>, { effect: <span class="s">'displace'</span> });</pre>
+    <h1>glaze</h1>
+    <p>WebGPU effects on the images and text a page already has. Scroll and they ripple. Stop, and this is an ordinary page again.</p>
+    <pre>glaze('img', { effect: 'displace' });</pre>
   </header>
 
   <section>
-    <span class="tag">01 — displace</span>
-    <h2>Warps with the scroll, and only with the scroll</h2>
-    <p>
-      A still page is an untouched image. The displacement is driven by scroll
-      velocity, so the effect costs nothing when nothing is happening — and the
-      warp is weighted towards the edges, so the middle of the frame moves
-      least and the subject of a photograph stays readable.
-    </p>
-    <p>
-      Which makes it hard to <em>look</em> at: by the time you have focused on
-      the image you have stopped scrolling, and the effect is gone. Hold it
-      open instead — this is the <code>velocity</code> option, the same one you
-      need if you drive the page with Lenis or ScrollSmoother.
-    </p>
-    <button class="segurar" id="hold" type="button" aria-pressed="false">
-      <span class="dot"></span><span id="holdLabel">Hold the effect open</span>
-    </button>
+    <h2>displace</h2>
+    <p>Pulls the picture along the way it is travelling. The caption, the round corners and the cropping are plain CSS, and stay where they were.</p>
+    <button type="button" data-hold="0" aria-pressed="false">Hold it</button>
     <figure>
-      <img id="a" alt="Generated engraved line field, warping as the page scrolls">
-      <figcaption>scroll · velocity-driven displacement</figcaption>
+      <img id="lines" alt="A field of fine contour lines">
+      <figcaption>An ordinary caption</figcaption>
     </figure>
   </section>
 
   <section>
-    <span class="tag">02 — reveal</span>
-    <h2>An edge that tears instead of fading</h2>
-    <p>
-      Opacity fades read as a loading state. This is a directional mask with a
-      noisy leading edge driven by scroll progress: the image arrives as
-      material rather than as a CSS transition.
-    </p>
-    <figure>
-      <img id="b" alt="Generated engraved line field, revealed behind a torn edge">
-      <figcaption>scroll · progress-driven reveal</figcaption>
+    <h2>rgb</h2>
+    <p>Pulls red and blue apart in the same direction. It wants contrast: on a soft, single-coloured photo there is little to see.</p>
+    <button type="button" data-hold="1" aria-pressed="false">Hold it</button>
+    <figure><img id="arcs" alt="Quarter circles joined into winding white shapes"></figure>
+  </section>
+
+  <section>
+    <h2>bulge</h2>
+    <p>A lens under the pointer. Move over the dots, or over the title above. With a finger there is no pointer, so nothing happens.</p>
+    <figure><img id="dots" alt="A grid of dots of different sizes"></figure>
+  </section>
+
+  <section>
+    <h2>reveal</h2>
+    <p>Lets a picture in behind a torn edge. It only takes pictures that are still out of sight, and ends when they are all in.</p>
+    <figure class="three">
+      <img class="card" alt="Contour lines in blue">
+      <img class="card" alt="Contour lines in green">
+      <img class="card" alt="Contour lines in violet">
     </figure>
   </section>
 
   <section>
-    <span class="tag">03 — rgb</span>
-    <h2>Chromatic split, kept honest</h2>
-    <p>
-      The split is vertical because scrolling is vertical — splitting on the
-      other axis is the mistake that makes this effect look pasted on. Past
-      about <code>0.5</code> strength it stops reading as optics and starts
-      reading as a broken screen, so the default is well under that. It also
-      needs an image with colours to separate — on a near-monochrome photograph
-      this effect does almost nothing, which is a property of the image and not
-      of the shader.
-    </p>
-    <figure>
-      <img id="c" alt="Generated teal and violet line field, its colours splitting apart on scroll">
-      <figcaption>scroll · velocity-driven chromatic split</figcaption>
-    </figure>
-  </section>
-
-  <section>
-    <span class="tag">04 — the part that matters</span>
-    <h2>It never removes your content</h2>
-    <p>
-      Each image is hidden only <em>after</em> its texture has decoded and
-      uploaded, and it is put back exactly as it was found on
-      <code>destroy()</code>. Turn off WebGPU in your browser flags and reload:
-      the page looks like an ordinary page, because it is one.
-    </p>
-<pre><span class="c">// pass framebudget in and glaze degrades itself under load</span>
-<span class="c">// https://github.com/eimaieros/framebudget</span>
-<span class="s">glaze</span>(<span class="s">'figure img'</span>, { effect: <span class="s">'displace'</span>, budget: fb });</pre>
+    <h2>Still your page</h2>
+    <p>The canvas is only there while there is something to see. The images can be saved and clicked, <a href="https://github.com/eimaieros/glaze">links work</a>, screen readers read what they always did, and paper gets the plain page. Without WebGPU, or with reduced motion on, nothing is touched.</p>
+    <p>Images work in every browser with WebGPU. Text needs HTML-in-Canvas, which is in Chrome and Edge from version 157.</p>
   </section>
 
   <footer>
-    <p>
-      MIT · <a href="https://github.com/eimaieros/glaze">github.com/eimaieros/glaze</a>
-      · built by <a href="https://rodrigofigueiredo.dev">Rodrigo Figueiredo</a>
-    </p>
+    <p><a href="https://github.com/eimaieros/glaze">Code and documentation</a>, by <a href="https://rodrigofigueiredo.dev">Rodrigo Figueiredo</a></p>
   </footer>
-
-</div>
+</main>
 
 <script type="module">
 import { glaze } from '../src/index.js';
 
-/**
- * The imagery is generated rather than shipped, so the demo stays a single
- * self-contained file.
- *
- * THE DENSITY IS NOT DECORATION. It is the difference between a demo and a
- * blank page, and it took an embarrassingly long time to see.
- *
- * This started as a smooth gradient with 42 faint contour lines, and on it
- * `displace` was invisible. Not weak — invisible. Measured: warping that image
- * at full scroll velocity changed the average pixel by 6.6 out of 765, while
- * `reveal` on the same image changed it by 168. Two of the three effects
- * looked broken and the third looked fine.
- *
- * The shader was never the problem. Displacement moves pixels, and moving
- * pixels around inside a smooth gradient gives you back the same smooth
- * gradient — there is nothing there to move. The same shader, same parameters,
- * same velocity, on an image with real high-frequency detail: 187.
- *
- * So: dense engraved line work. Fine enough that displacement has something to
- * displace, in the same visual language as before. The measurement went from
- * 6.6 to 67 without a single line of the library changing.
- *
- * If you make this sparser or smoother, the effects stop being visible again.
- */
-function field(seed, hueA, hueB, lines = 150) {
-  const w = 1280, h = 720;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const x = c.getContext('2d');
-
-  const g = x.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, `hsl(${hueA} 62% 10%)`);
-  g.addColorStop(.5, `hsl(${(hueA + hueB) / 2} 54% 20%)`);
-  g.addColorStop(1, `hsl(${hueB} 70% 8%)`);
-  x.fillStyle = g; x.fillRect(0, 0, w, h);
-
-  let s = seed;
-  const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-  x.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < lines; i++) {
-    // Evenly spaced rather than randomly placed, so the frequency is uniform
-    // across the frame and no region is left smooth enough to hide the warp.
-    const y0 = (i / lines) * h * 1.25 - h * 0.12;
-    const amp = 18 + rnd() * 34;
-    const f1 = 0.004 + rnd() * 0.004;
-    const f2 = 0.017 + rnd() * 0.020;
-    x.beginPath();
-    x.moveTo(0, y0);
-    for (let px = 0; px <= w; px += 6) {
-      x.lineTo(px, y0 + Math.sin(px * f1 + i * 0.5) * amp
-                      + Math.sin(px * f2 + i * 1.7) * amp * 0.42);
-    }
-    x.strokeStyle = `hsla(${hueB} 92% ${58 + rnd() * 18}% / ${0.30 + rnd() * 0.34})`;
-    x.lineWidth = 0.7 + rnd() * 1.1;
-    x.stroke();
-  }
-  x.globalCompositeOperation = 'source-over';
-
-  /* JPEG, not PNG. PNG is lossless and therefore hopeless at dense line work —
-     the same image comes out at 2119 KB as PNG and 340 KB as JPEG at q0.92,
-     and PNG is no faster to encode. Three of these are generated on load, so
-     that is 6.2 MB and two seconds of blocking canvas work versus 1 MB and
-     one, on a page whose whole argument is that motion can be cheap.
-     Measured: the compression costs the effect nothing worth having — the
-     displacement reads at 67 against 80 for the lossless version, where the
-     old smooth image read at 6.6. */
-  return c.toDataURL('image/jpeg', 0.92);
+/** Pictures drawn here, so the demo is one file. Fine detail shows a warp best. */
+function draw(img, width, height, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  paint(canvas.getContext('2d'), width, height, random);
+  return new Promise((done) => canvas.toBlob((blob) => { img.src = URL.createObjectURL(blob); done(); }, 'image/jpeg', 0.9));
 }
 
-/**
- * The third palette is not a style choice.
- *
- * It was `field(91, 28, 8)` — two neighbouring reds — and on it the `rgb`
- * effect was invisible. Chromatic aberration separates the red and blue
- * channels, so it needs both to be there. Those lines were R=248 G=106 B=84:
- * shifting red gave a strong ghost, shifting blue gave a dark one the
- * surrounding red swallowed, and the net result read as a slightly blurred
- * red line rather than as a colour fringe.
- *
- * Measured as average hue shift in the central third — the thing the eye
- * actually reads as "aberration", where a raw pixel difference is not:
- *
- *     28 → 8    (two reds)          21.7°   invisible
- *     20 → 250  (red / blue)        43.4°
- *     12 → 340  (like image 1)      59.5°
- *     30 → 300  (this one)          61.1°   unmistakable
- */
-const imgs = [
-  ['a', field(7, 12, 340)],
-  ['b', field(23, 200, 260)],
-  ['c', field(91, 30, 300)],
-];
-await Promise.all(imgs.map(([id, src]) => new Promise((res) => {
-  const el = document.getElementById(id);
-  el.onload = res; el.onerror = res; el.src = src;
-})));
-
-/**
- * A velocity-driven effect only exists while the page is moving, which makes it
- * genuinely hard to look at: by the time you have focused on the image, you
- * have stopped scrolling and the effect is gone. `reveal` holds its state
- * because it is driven by position, so it reads instantly — and that asymmetry
- * had people reporting the other two as broken when they were working.
- *
- * So the demo can hold the velocity open. `velocity` is a real option, not a
- * demo hack: anyone using Lenis or ScrollSmoother needs it, because those
- * libraries transform the page instead of scrolling it and `window.scrollY`
- * barely moves.
- */
-let segurar = false;
-const fonteVelocidade = () => (segurar ? 1 : null);
-
-const a = glaze('#a', { effect: 'displace', strength: 0.7, velocity: fonteVelocidade });
-const b = glaze('#b', { effect: 'reveal' });
-const c = glaze('#c', { effect: 'rgb', strength: 0.35 });
-
-/* The HUD says what actually happened, including when nothing did. A demo that
-   only shows the happy path teaches you nothing about the library.
-
-   It counts real layers rather than reading `active`. The first version showed
-   "3 running" whenever the GPU device existed, which was true on a page where
-   nothing was being drawn at all — a status light wired to the wrong thing is
-   worse than no status light. `fps` is measured, for the same reason: Chrome
-   suspends requestAnimationFrame entirely in a hidden tab, and without this
-   you cannot tell that apart from a bug. */
-const botao = document.getElementById('hold');
-const rotulo = document.getElementById('holdLabel');
-botao.addEventListener('click', () => {
-  segurar = !segurar;
-  botao.setAttribute('aria-pressed', String(segurar));
-  rotulo.textContent = segurar ? 'Release — scroll to drive it' : 'Hold the effect open';
-});
-
-const hud = document.getElementById('hud');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-let frames = 0, ultimo = performance.now(), fps = 0;
-(function conta() {
-  frames++;
-  const agora = performance.now();
-  if (agora - ultimo >= 500) {
-    fps = Math.round(frames * 1000 / (agora - ultimo));
-    frames = 0; ultimo = agora;
+const contours = (from, to) => (c, w, h, random) => {
+  const ground = c.createLinearGradient(0, 0, w, h);
+  ground.addColorStop(0, `hsl(${from} 60% 9%)`);
+  ground.addColorStop(1, `hsl(${to} 65% 15%)`);
+  c.fillStyle = ground;
+  c.fillRect(0, 0, w, h);
+  const bends = Array.from({ length: 4 }, (_, i) => [(1 + random() * 2 + i * 1.6) / w * 6.283, random() * 6.283, 46 / (i + 1)]);
+  for (let i = 0; i < 110; i++) {
+    c.beginPath();
+    for (let x = 0; x <= w; x += 6) {
+      const y = (i / 110) * (h + 200) - 100 + bends.reduce((sum, [f, at, size], k) => sum + Math.sin(x * f + at + i * 0.028 * (k + 1)) * size, 0);
+      if (x) c.lineTo(x, y); else c.moveTo(x, y);
+    }
+    c.strokeStyle = `hsl(${from + (to - from) * (i / 110)} 90% ${i % 5 ? 58 : 78}% / ${i % 5 ? 0.55 : 0.95})`;
+    c.lineWidth = i % 5 ? 1.2 : 2.4;
+    c.stroke();
   }
-  requestAnimationFrame(conta);
-})();
+};
 
-/* A build stamp, because two hours went into debugging a fix that was already
-   published and that the browser refused to fetch. If this line and the file
-   on disk disagree, you are looking at a cached page — hard reload. */
-const BUILD = '2026-08-26h · final sweep';
+const arcs = (c, w, h, random) => {
+  c.fillStyle = '#141416';
+  c.fillRect(0, 0, w, h);
+  const s = 80;
+  c.strokeStyle = '#f4f1ea';
+  c.lineWidth = 26;
+  for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
+    const flip = random() < 0.5;
+    c.beginPath();
+    c.arc(x + (flip ? 0 : s), y, s / 2, 0, 6.283);
+    c.moveTo(x + (flip ? s : 0) + s / 2, y + s);
+    c.arc(x + (flip ? s : 0), y + s, s / 2, 0, 6.283);
+    c.save();
+    c.clip(square(x, y, s));
+    c.stroke();
+    c.restore();
+  }
+};
+const square = (x, y, s) => { const p = new Path2D(); p.rect(x, y, s, s); return p; };
 
-setInterval(() => {
-  const todas = [...a.elements, ...b.elements, ...c.elements];
-  // A layer that has handed its element back is not drawing. Say so, rather
-  // than counting it as running — that mistake is what made this HUD claim
-  // "3 running" over a completely empty canvas.
-  const aDesenhar = todas.filter((L) => !L.domVisivel).length;
-  hud.innerHTML =
-    `webgpu <b>${navigator.gpu ? 'yes' : 'no'}</b><br>` +
-    `reduced motion <b>${reduced ? 'yes' : 'no'}</b><br>` +
-    `drawing <b>${aDesenhar} / ${todas.length}</b><br>` +
-    `fps <b>${document.hidden ? 'tab hidden' : fps}</b><br>` +
-    `velocity <b>${segurar ? '1.00 held' : Math.abs(todas[0]?.uniforms[7] ?? 0).toFixed(2)}</b><br>` +
-    (aDesenhar ? '' : '<span class="warn">images shown as-is</span>') +
-    `<div class="build">${BUILD}</div>`;
-}, 400);
+const dots = (c, w, h) => {
+  c.fillStyle = '#ff5b2e';
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = '#0b0b0c';
+  const s = 26;
+  for (let y = s / 2; y < h; y += s) for (let x = s / 2; x < w; x += s) {
+    const far = Math.hypot(x - w * 0.36, y - h * 0.5) / 420;
+    c.beginPath();
+    c.arc(x, y, s * (0.12 + 0.36 * (0.5 + 0.5 * Math.cos(far * 9))), 0, 6.283);
+    c.fill();
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+draw($('lines'), 1600, 900, contours(8, 38));
+draw($('arcs'), 1600, 960, arcs);
+draw($('dots'), 1600, 900, dots);
+document.querySelectorAll('.card').forEach((img, i) => draw(img, 800, 1000, contours(...[[205, 235], [140, 175], [265, 310]][i])));
+
+// An effect that follows the scroll is gone by the time you have stopped to
+// look at it. `velocity` stands in for the scroll while a button is down.
+let held = false;
+const velocity = () => (held ? 0.9 : null);
+
+const all = [
+  glaze('#lines, h2', { effect: 'displace', velocity }),
+  glaze('#arcs', { effect: 'rgb' }),
+  glaze('#dots, h1', { effect: 'bulge', strength: 0.7 }),
+  glaze('.card', { effect: 'reveal' }),
+];
+
+for (const button of document.querySelectorAll('[data-hold]')) {
+  button.addEventListener('click', () => {
+    held = !held;
+    for (const b of document.querySelectorAll('[data-hold]')) {
+      b.setAttribute('aria-pressed', String(held));
+      b.textContent = held ? 'Let go' : 'Hold it';
+    }
+  });
+}
+
+const why = !navigator.gpu ? 'No WebGPU here: this is just the page'
+  : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Reduced motion is on: this is just the page' : null;
+const say = () => {
+  const layers = all.flatMap((g) => g.elements);
+  const now = layers.filter((layer) => layer.shown).length;
+  $('status').innerHTML = why ?? `<b>${now}</b> of ${layers.length} drawn by the GPU now`;
+};
+say();
+if (!why) setInterval(say, 200);
 </script>
-
 </body>
 </html>

@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowJs": true,
@@ -8,17 +9,10 @@
     "strict": true,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "outDir": "types",
-    // Explicit because TypeScript 7 requires it: without it, tsc stops with
-    // TS5011 rather than inferring "src" as it used to. One line, and it
-    // means the same thing under 5 and 7.
     "rootDir": "src",
+    "outDir": "types",
     "skipLibCheck": true,
-    "types": [
-      "@webgpu/types"
-    ]
+    "types": ["@webgpu/types"]
   },
-  "include": [
-    "src/**/*.js"
-  ]
+  "include": ["src/**/*.js"]
 }

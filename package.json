@@ -1,7 +1,7 @@
 {
   "name": "glaze",
-  "version": "0.1.0",
-  "description": "GPU effects over the DOM you already have. WebGPU, scroll-driven, and it never removes your content.",
+  "version": "0.2.0",
+  "description": "WebGPU effects on the images and text a page already has. The canvas is only there while something moves.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./types/index.d.ts",
@@ -18,22 +18,22 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js",
     "types": "node tools/clean-types.js && tsc",
-    "check": "npm run types && npm test && npm run size && npm run contagem",
-    "prepare": "npm run types",
-    "size": "node tools/tamanho.js",
-    "contagem": "node tools/contagem.js"
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js",
+    "size": "node tools/size.js",
+    "check": "npm run types && npm test && npm run size && npm run test:browser",
+    "prepare": "npm run types"
   },
   "keywords": [
     "webgpu",
     "wgsl",
-    "scroll",
-    "animation",
     "shader",
     "effects",
-    "frontend",
-    "performance",
+    "html-in-canvas",
+    "scroll",
+    "animation",
+    "images",
     "progressive-enhancement"
   ],
   "author": "Rodrigo Figueiredo <eimaieros@gmail.com> (https://rodrigofigueiredo.dev)",
@@ -47,8 +47,8 @@
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
     "esbuild": "^0.28.2",
-    "jsdom": "^31.0.1",
-    "typescript": "^7.0.2"
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
   },
   "bugs": {
     "url": "https://github.com/eimaieros/glaze/issues"

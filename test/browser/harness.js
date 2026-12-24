@@ -1,6 +1,7 @@
 // A page to try glaze on, in a Chromium that draws WebGPU in software, and the
 // means to compare what two screenshots show.
 
+import assert from 'node:assert/strict';
 import { createReadStream, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
@@ -89,7 +90,10 @@ export async function start(page, target, options) {
 /** Holds the effect open, or lets it go with null. */
 export const push = (page, value) => page.evaluate(async (v) => { window.push = v; await window.frames_(v === null ? 60 : 4); }, value);
 
-/** How far apart two screenshots are inside a box, in 0..255: the mean, and the share of pixels off by more than 8. */
+/**
+ * How far apart two screenshots are inside a box, in 0..255: the mean, the share
+ * of pixels off by more than 8, and where those are.
+ */
 export async function compare(page, a, b, box) {
   return page.evaluate(async ([a, b, box]) => {
     const [x, y] = await Promise.all([a, b].map(async (s) => {
@@ -98,12 +102,24 @@ export async function compare(page, a, b, box) {
       c.drawImage(bitmap, 0, 0);
       return c.getImageData(box?.x ?? 0, box?.y ?? 0, box?.width ?? bitmap.width, box?.height ?? bitmap.height).data;
     }));
-    let sum = 0, off = 0;
+    let sum = 0, off = 0, worst = 0;
+    const wide = box?.width ?? innerWidth * devicePixelRatio;
+    const at = [Infinity, Infinity, 0, 0];
     for (let i = 0; i < x.length; i += 4) {
       const d = Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2]));
       sum += d;
-      if (d > 8) off++;
+      if (d <= 8) continue;
+      off++;
+      worst = Math.max(worst, d);
+      const [px, py] = [(i / 4) % wide, Math.floor(i / 4 / wide)];
+      at.splice(0, 4, Math.min(at[0], px), Math.min(at[1], py), Math.max(at[2], px), Math.max(at[3], py));
     }
-    return { mean: +(sum / (x.length / 4)).toFixed(3), off: +(off / (x.length / 4)).toFixed(4) };
+    const where = off ? `${off} pixels, by up to ${worst}, from ${at[0]},${at[1]} to ${at[2]},${at[3]}` : '';
+    return { mean: +(sum / (x.length / 4)).toFixed(3), off: +(off / (x.length / 4)).toFixed(4), where };
   }, [a.toString('base64'), b.toString('base64'), box]);
+}
+
+/** Fails unless two screenshots show the same thing, and says where they don't. */
+export async function same(page, a, b, what, box) {
+  assert.equal((await compare(page, a, b, box)).where, '', what);
 }

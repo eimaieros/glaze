@@ -5,7 +5,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { compare, launch, open, push, serve, start } from './harness.js';
+import { compare, launch, open, push, same, serve, start } from './harness.js';
 
 let server, browser, origin;
 before(async () => {
@@ -55,7 +55,7 @@ describe('with no strength, the canvas looks like the element it covers', () => 
         const before = await page.screenshot();
         await start(page, 'img, [data-target]', { strength: 0, held: true });
         assert.deepEqual(await layers(page), [{ ready: true, shown: false }]);
-        assert.equal((await compare(page, before, await page.screenshot())).off, 0, 'nothing may change while it waits');
+        await same(page, before, await page.screenshot(), 'nothing may change while it waits');
 
         await push(page, 1);
         assert.deepEqual(await layers(page), [{ ready: true, shown: true }]);
@@ -63,7 +63,7 @@ describe('with no strength, the canvas looks like the element it covers', () => 
         assert.ok(drawn.mean < 0.6 && drawn.off < 0.015, JSON.stringify(drawn));
 
         await page.evaluate(() => window.g.destroy());
-        assert.equal((await compare(page, before, await page.screenshot())).off, 0);
+        await same(page, before, await page.screenshot());
         assert.equal(await html(page), was, 'and not one attribute is left behind');
       }, { deviceScaleFactor }));
     }
@@ -80,10 +80,10 @@ describe('the effect', () => {
     await push(page, 1);
     const during = await page.screenshot();
     assert.ok((await compare(page, before, during, image)).off > 0.2);
-    assert.equal((await compare(page, before, during, { x: 0, y: 241, width: 800, height: 359 })).off, 0);
-    assert.equal((await compare(page, before, during, { x: 341, y: 0, width: 459, height: 600 })).off, 0);
+    await same(page, before, during, 'around it', { x: 0, y: 241, width: 800, height: 359 });
+    await same(page, before, during, 'around it', { x: 341, y: 0, width: 459, height: 600 });
     await push(page, null);
-    assert.equal((await compare(page, before, await page.screenshot())).off, 0, 'and lets go of it when it stops');
+    await same(page, before, await page.screenshot(), 'and lets go of it when it stops');
   }));
 
   test('follows a real scroll, and never leaves a hole', on(`<div style="height:300px"></div><img data-photo="20x20" style="width:400px;height:400px;filter:brightness(0)">${TALL}`, async (page) => {
@@ -149,7 +149,7 @@ describe('the effect', () => {
     assert.ok((await compare(page, before, await page.screenshot(), image)).off > 0.05);
     await page.mouse.move(700, 500);
     await page.waitForFunction(() => !window.g.elements[0].shown);
-    assert.equal((await compare(page, before, await page.screenshot())).off, 0);
+    await same(page, before, await page.screenshot());
   }));
 
   test('reveal ends with the whole image, even the last one on the page', on(`<div style="height:1400px"></div><img data-photo="300x200">`, async (page) => {
@@ -214,7 +214,7 @@ describe('when something is in the way, the page keeps its images', () => {
     }), [false, false]);
     await push(page, null);
     await page.waitForFunction(() => window.g.elements.every((l) => l.ready && !l.shown));
-    assert.equal((await compare(page, before, await page.screenshot())).off, 0);
+    await same(page, before, await page.screenshot());
     await push(page, 1);
     assert.ok((await layers(page)).every((l) => l.shown));
   }));
@@ -240,7 +240,7 @@ describe('when something is in the way, the page keeps its images', () => {
     const less = await compare(page, before, await page.screenshot());
     assert.ok(less.mean < much.mean * 0.85 && less.mean > 0, `${much.mean} then ${less.mean}`);
     await page.evaluate(async () => { window.fb.tier = 'minimal'; await window.frames_(3); });
-    assert.equal((await compare(page, before, await page.screenshot())).off, 0);
+    await same(page, before, await page.screenshot());
   }));
 
   test('paper gets the images themselves', on(two, async (page) => {

@@ -117,6 +117,7 @@ export class Layer {
       if (turn !== this.turn) return false;
       this.pipeline = pipeline;
       this.ready = drawn;
+      this.#rest();
     } catch (error) {
       if (turn !== this.turn) return false;
       if (/** @type {Error} */ (error).name === 'SecurityError') {
@@ -394,10 +395,19 @@ export class Layer {
     canvas.style.top = `${parseFloat(canvas.style.top) + dy}px`;
   }
 
+  /**
+   * Out of the picture. Only transparent, it would still be a layer of its own,
+   * and the browser draws text above one of those with softer edges.
+   */
+  #rest() {
+    if (this.canvas) this.canvas.style.visibility = 'hidden';
+  }
+
   /** Puts the canvas in the element's place. @param {number} now */
   take(now) {
-    if (this.shown) return;
+    if (this.shown || !this.canvas) return;
     this.shown = true;
+    this.canvas.style.visibility = 'visible';
     this.since = now;
     this.uniforms.fill(NaN); // so the first picture is always drawn
     // A paused animation and not `style`, which belongs to the page and might
@@ -413,7 +423,7 @@ export class Layer {
     this.shown = false;
     this.veil?.cancel();
     this.veil = null;
-    if (this.canvas) this.canvas.style.opacity = '0';
+    this.#rest();
   }
 
   /**
